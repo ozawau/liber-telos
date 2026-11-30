@@ -117,7 +117,7 @@ fun LedgerScreen(
     viewModel: LedgerViewModel,
     initialFilter: LedgerFilter,
     onBack: () -> Unit,
-    onAdd: () -> Unit,
+    onAdd: (presetAccountId: Long?) -> Unit,
     onOpenTransaction: (Long) -> Unit,
     onEditAccount: ((Long) -> Unit)? = null
 ) {
@@ -236,7 +236,7 @@ fun LedgerScreen(
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = onAdd,
+                onClick = { onAdd(filter.accountId) },
                 containerColor = InkTeal,
                 contentColor = Color.White,
                 shape = CircleShape
@@ -989,6 +989,11 @@ private fun LedgerTxnRow(
                 ?: "未分类"
         }
     }
+    val reimbursementBadge = when {
+        item.isFullyReimbursed -> "已报销"
+        item.isPartiallyReimbursed -> "部分报销"
+        else -> null
+    }
     val subtitle = buildList {
         when (txn.type) {
             TxnType.TRANSFER -> add("转账")
@@ -1054,13 +1059,29 @@ private fun LedgerTxnRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (reimbursementBadge != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = reimbursementBadge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ReimburseAmber,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(ReimburseAmber.copy(alpha = 0.12f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
             Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,

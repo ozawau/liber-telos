@@ -226,7 +226,12 @@ private fun LiberTelosNav(app: LiberTelosApp) {
                 viewModel = viewModel,
                 initialFilter = filter,
                 onBack = { navController.popBackStack() },
-                onAdd = { navController.navigate("add") },
+                onAdd = { presetAccountId ->
+                    navController.navigate(
+                        if (presetAccountId != null) "add?accountId=$presetAccountId"
+                        else "add"
+                    )
+                },
                 onOpenTransaction = { id -> navController.navigate("txn_detail/$id") },
                 onEditAccount = { id -> navController.navigate("account_edit?id=$id") }
             )
@@ -236,7 +241,12 @@ private fun LiberTelosNav(app: LiberTelosApp) {
                 viewModel = viewModel,
                 initialFilter = LedgerFilter.homeDefault(),
                 onBack = { navController.popBackStack() },
-                onAdd = { navController.navigate("add") },
+                onAdd = { presetAccountId ->
+                    navController.navigate(
+                        if (presetAccountId != null) "add?accountId=$presetAccountId"
+                        else "add"
+                    )
+                },
                 onOpenTransaction = { id -> navController.navigate("txn_detail/$id") },
                 onEditAccount = { id -> navController.navigate("account_edit?id=$id") }
             )
@@ -250,13 +260,19 @@ private fun LiberTelosNav(app: LiberTelosApp) {
                 viewModel = viewModel,
                 transactionId = txnId,
                 onBack = { navController.popBackStack() },
-                onEdit = { navController.navigate("add?id=$txnId") }
+                onEdit = { navController.navigate("add?id=$txnId") },
+                onOpenTransaction = { id -> navController.navigate("txn_detail/$id") }
             )
         }
         composable(
-            route = "add?id={id}",
+            route = "add?id={id}&accountId={accountId}",
             arguments = listOf(
                 navArgument("id") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("accountId") {
                     type = NavType.StringType
                     nullable = true
                     defaultValue = null
@@ -264,9 +280,11 @@ private fun LiberTelosNav(app: LiberTelosApp) {
             )
         ) { entry ->
             val txnId = entry.arguments?.getString("id")?.toLongOrNull()
+            val presetAccountId = entry.arguments?.getString("accountId")?.toLongOrNull()
             AddScreen(
                 viewModel = viewModel,
                 transactionId = txnId,
+                presetAccountId = if (txnId == null) presetAccountId else null,
                 onBack = { navController.popBackStack() },
                 onEditCategories = { type ->
                     navController.navigate("category_edit/${type.name}")

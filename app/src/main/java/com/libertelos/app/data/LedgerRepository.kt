@@ -165,17 +165,16 @@ class LedgerRepository(
         val parent = category?.parentId?.let { categoryDao.getById(it) }
         val linked = txn.linkedTransactionId?.let { linkedId ->
             transactionDao.getById(linkedId)?.let { linkedTxn ->
-                val linkedCat = linkedTxn.categoryId?.let { categoryDao.getById(it) }
-                val linkedParent = linkedCat?.parentId?.let { categoryDao.getById(it) }
-                TransactionWithDetails(
-                    transaction = linkedTxn,
-                    category = linkedCat,
-                    parentCategory = linkedParent,
-                    account = linkedTxn.accountId?.let { accountDao.getById(it) },
-                    fromAccount = linkedTxn.fromAccountId?.let { accountDao.getById(it) },
-                    toAccount = linkedTxn.toAccountId?.let { accountDao.getById(it) }
-                )
+                shallowDetails(linkedTxn)
             }
+        }
+        val linkedReimbursements = if (txn.type == TxnType.EXPENSE) {
+            transactionDao.listLinked(txn.id)
+                .filter { it.type == TxnType.REIMBURSEMENT }
+                .sortedByDescending { it.occurredAt }
+                .map { shallowDetails(it) }
+        } else {
+            emptyList()
         }
         return TransactionWithDetails(
             transaction = txn,
@@ -184,7 +183,22 @@ class LedgerRepository(
             account = txn.accountId?.let { accountDao.getById(it) },
             fromAccount = txn.fromAccountId?.let { accountDao.getById(it) },
             toAccount = txn.toAccountId?.let { accountDao.getById(it) },
-            linkedExpense = linked
+            linkedExpense = linked,
+            reimbursedCents = linkedReimbursements.sumOf { it.transaction.amountCents },
+            linkedReimbursements = linkedReimbursements
+        )
+    }
+
+    private suspend fun shallowDetails(txn: Transaction): TransactionWithDetails {
+        val category = txn.categoryId?.let { categoryDao.getById(it) }
+        val parent = category?.parentId?.let { categoryDao.getById(it) }
+        return TransactionWithDetails(
+            transaction = txn,
+            category = category,
+            parentCategory = parent,
+            account = txn.accountId?.let { accountDao.getById(it) },
+            fromAccount = txn.fromAccountId?.let { accountDao.getById(it) },
+            toAccount = txn.toAccountId?.let { accountDao.getById(it) }
         )
     }
 
@@ -863,6 +877,11 @@ class LedgerRepository(
         val categoryMap = categories.associateBy { it.id }
         val accountMap = accounts.associateBy { it.id }
         val txnMap = allTxns.associateBy { it.id }
+        val reimbursementsByExpense = allTxns
+            .filter {
+                it.type == TxnType.REIMBURSEMENT && it.linkedTransactionId != null
+            }
+            .groupBy { it.linkedTransactionId!! }
 
         fun detailOf(txn: Transaction, resolveLinked: Boolean): TransactionWithDetails {
             val category = txn.categoryId?.let { categoryMap[it] }
@@ -872,6 +891,19 @@ class LedgerRepository(
             } else {
                 null
             }
+            val linkedReimbursements = if (resolveLinked && txn.type == TxnType.EXPENSE) {
+                reimbursementsByExpense[txn.id]
+                    .orEmpty()
+                    .sortedByDescending { it.occurredAt }
+                    .map { detailOf(it, false) }
+            } else {
+                emptyList()
+            }
+            val reimbursedCents = when {
+                txn.type == TxnType.EXPENSE ->
+                    linkedReimbursements.sumOf { it.transaction.amountCents }
+                else -> 0L
+            }
             return TransactionWithDetails(
                 transaction = txn,
                 category = category,
@@ -879,7 +911,9 @@ class LedgerRepository(
                 account = txn.accountId?.let { accountMap[it] },
                 fromAccount = txn.fromAccountId?.let { accountMap[it] },
                 toAccount = txn.toAccountId?.let { accountMap[it] },
-                linkedExpense = linked
+                linkedExpense = linked,
+                reimbursedCents = reimbursedCents,
+                linkedReimbursements = linkedReimbursements
             )
         }
 

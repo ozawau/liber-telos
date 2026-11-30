@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -341,6 +342,16 @@ fun AccountEditScreen(
                 singleLine = true,
                 prefix = { Text("¥ ") },
                 placeholder = { Text("0.00") },
+                trailingIcon = {
+                    if (balance.isNotEmpty()) {
+                        IconButton(onClick = { balance = "" }) {
+                            Icon(
+                                Icons.Default.Clear,
+                                contentDescription = "清空余额"
+                            )
+                        }
+                    }
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = RoundedCornerShape(14.dp)
             )

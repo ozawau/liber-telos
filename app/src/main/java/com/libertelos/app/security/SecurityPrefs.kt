@@ -33,8 +33,15 @@ class SecurityPrefs(context: Context) {
             return runCatching { UnlockMethod.valueOf(raw) }.getOrNull()
         }
 
+    val hideAmountsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_HIDE_AMOUNTS, false)
+
     fun setLastUnlockMethod(method: UnlockMethod) {
         prefs.edit().putString(KEY_LAST_UNLOCK, method.name).apply()
+    }
+
+    fun setHideAmountsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_HIDE_AMOUNTS, enabled).apply()
     }
 
     fun enablePassword(rawPassword: String) {
@@ -110,6 +117,7 @@ class SecurityPrefs(context: Context) {
         private const val KEY_FACE_ENABLED = "face_enabled"
         private const val KEY_FACE_TEMPLATE = "face_template"
         private const val KEY_LAST_UNLOCK = "last_unlock_method"
+        private const val KEY_HIDE_AMOUNTS = "hide_amounts"
 
         fun patternKey(dots: List<Int>): String = dots.joinToString("-")
 

@@ -29,6 +29,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.libertelos.app.data.ReportPeriod
 import com.libertelos.app.data.TxnType
+import com.libertelos.app.security.AmountPrivacy
 import com.libertelos.app.security.AppLockController
 import com.libertelos.app.security.SecurityPrefs
 import com.libertelos.app.ui.accounts.AccountEditScreen
@@ -75,9 +76,12 @@ private fun AppLockGate(content: @Composable () -> Unit) {
         mutableStateOf(prefs.faceEnabled && prefs.faceTemplate == null)
     }
 
+    remember { AmountPrivacy.bootstrap(prefs) }
+
     DisposableEffect(Unit) {
         val observer = object : DefaultLifecycleObserver {
             override fun onStop(owner: LifecycleOwner) {
+                AmountPrivacy.conceal()
                 if (prefs.anyEnabled) {
                     AppLockController.lock()
                     locked = true

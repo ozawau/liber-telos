@@ -75,7 +75,7 @@ fun SettingsScreen(
                 SettingsNavRow(
                     icon = Icons.Default.Lock,
                     title = "安全设置",
-                    subtitle = "密码、手势、指纹与面容",
+                    subtitle = "密码、手势、指纹、面容与隐藏金额",
                     onClick = onSecuritySettings
                 )
             }

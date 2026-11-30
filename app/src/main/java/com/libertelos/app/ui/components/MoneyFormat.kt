@@ -24,3 +24,7 @@ fun formatYuanPlain(cents: Long): String {
     val yuan = cents / 100.0
     return String.format(Locale.CHINA, "¥%.2f", yuan)
 }
+
+/** 隐私遮盖时返回固定星号文案，与 [formatYuanPlain] 风格一致。 */
+fun formatYuanPlainOrMasked(cents: Long, masked: Boolean): String =
+    if (masked) "¥****" else formatYuanPlain(cents)

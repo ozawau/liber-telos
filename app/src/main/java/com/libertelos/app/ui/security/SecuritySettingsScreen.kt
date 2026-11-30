@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import com.libertelos.app.security.AmountPrivacy
 import com.libertelos.app.security.AppLockController
 import com.libertelos.app.security.BiometricHelper
 import com.libertelos.app.security.SecurityPrefs
@@ -65,6 +66,7 @@ fun SecuritySettingsScreen(
     var patternOn by remember { mutableStateOf(prefs.patternEnabled) }
     var fingerprintOn by remember { mutableStateOf(prefs.fingerprintEnabled) }
     var faceOn by remember { mutableStateOf(prefs.faceEnabled) }
+    var hideAmountsOn by remember { mutableStateOf(prefs.hideAmountsEnabled) }
     var dialog by remember { mutableStateOf<SecurityDialog?>(null) }
 
     val fingerprintAvailable = remember { BiometricHelper.fingerprintAvailable(context) }
@@ -294,6 +296,21 @@ fun SecuritySettingsScreen(
                             } else {
                                 showDisable(SecurityDialog.DisableFace)
                             }
+                        }
+                    )
+                }
+            }
+            item {
+                SettingsCard(title = "隐私") {
+                    SecuritySwitchRow(
+                        title = "隐藏金额",
+                        subtitle = "首页与账户汇总默认显示星号，点击眼睛后查看",
+                        checked = hideAmountsOn,
+                        enabled = true,
+                        onCheckedChange = { checked ->
+                            AmountPrivacy.setHideEnabled(prefs, checked)
+                            hideAmountsOn = checked
+                            toast(context, if (checked) "已开启隐藏金额" else "已关闭隐藏金额")
                         }
                     )
                 }

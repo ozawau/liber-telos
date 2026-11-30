@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +28,8 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,7 +61,9 @@ import com.libertelos.app.data.IncomeExpenseReport
 import com.libertelos.app.data.MonthSummary
 import com.libertelos.app.data.ReportPeriod
 import com.libertelos.app.data.TxnType
+import com.libertelos.app.security.AmountPrivacy
 import com.libertelos.app.ui.components.formatYuanPlain
+import com.libertelos.app.ui.components.formatYuanPlainOrMasked
 import com.libertelos.app.ui.theme.AmberOut
 import com.libertelos.app.ui.theme.InkTeal
 import com.libertelos.app.ui.theme.SeaIn
@@ -301,6 +306,8 @@ private fun SummaryPanel(
     onPeriodChange: (ReportPeriod) -> Unit,
     summary: MonthSummary
 ) {
+    val hideEnabled = AmountPrivacy.hideEnabled
+    val masked = AmountPrivacy.shouldMask
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -314,7 +321,8 @@ private fun SummaryPanel(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             ReportPeriod.entries.forEach { option ->
                 val selected = option == period
@@ -333,6 +341,21 @@ private fun SummaryPanel(
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 )
             }
+            if (hideEnabled) {
+                Spacer(Modifier.weight(1f))
+                IconButton(
+                    onClick = { AmountPrivacy.toggleReveal() },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = if (AmountPrivacy.revealed) Icons.Default.Visibility
+                        else Icons.Default.VisibilityOff,
+                        contentDescription = if (AmountPrivacy.revealed) "隐藏金额" else "显示金额",
+                        tint = Color(0xFFB7DED9),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(14.dp))
         Text("结余", color = Color(0xFFB7DED9), style = MaterialTheme.typography.labelLarge)
@@ -344,7 +367,7 @@ private fun SummaryPanel(
         ) { s ->
             Column {
                 Text(
-                    text = formatYuanPlain(s.balanceCents),
+                    text = formatYuanPlainOrMasked(s.balanceCents, masked),
                     style = MaterialTheme.typography.displayLarge,
                     color = Color.White
                 )
@@ -357,7 +380,7 @@ private fun SummaryPanel(
                             style = MaterialTheme.typography.labelMedium
                         )
                         Text(
-                            text = formatYuanPlain(s.incomeCents),
+                            text = formatYuanPlainOrMasked(s.incomeCents, masked),
                             color = Color.White,
                             style = MaterialTheme.typography.titleLarge
                         )
@@ -369,7 +392,7 @@ private fun SummaryPanel(
                             style = MaterialTheme.typography.labelMedium
                         )
                         Text(
-                            text = formatYuanPlain(s.expenseCents),
+                            text = formatYuanPlainOrMasked(s.expenseCents, masked),
                             color = Color.White,
                             style = MaterialTheme.typography.titleLarge
                         )

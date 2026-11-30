@@ -64,8 +64,10 @@ import com.libertelos.app.data.AccountKindOrderStore
 import com.libertelos.app.data.allAccountsAssetCents
 import com.libertelos.app.data.allAccountsLiabilityCents
 import com.libertelos.app.data.allAccountsNetWorthCents
+import com.libertelos.app.security.AmountPrivacy
 import com.libertelos.app.ui.components.AccountIconBadge
 import com.libertelos.app.ui.components.formatYuanPlain
+import com.libertelos.app.ui.components.formatYuanPlainOrMasked
 import com.libertelos.app.ui.theme.InkTeal
 import com.libertelos.app.viewmodel.LedgerViewModel
 import kotlin.math.roundToInt
@@ -310,6 +312,8 @@ private data class AccountTotals(
 
 @Composable
 private fun AccountTotalsCard(totals: AccountTotals) {
+    val hideEnabled = AmountPrivacy.hideEnabled
+    val masked = AmountPrivacy.shouldMask
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -321,10 +325,34 @@ private fun AccountTotalsCard(totals: AccountTotals) {
             )
             .padding(20.dp)
     ) {
-        Text("净资产", color = Color(0xFFB7DED9), style = MaterialTheme.typography.labelLarge)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "净资产",
+                color = Color(0xFFB7DED9),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f)
+            )
+            if (hideEnabled) {
+                IconButton(
+                    onClick = { AmountPrivacy.toggleReveal() },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = if (AmountPrivacy.revealed) Icons.Default.Visibility
+                        else Icons.Default.VisibilityOff,
+                        contentDescription = if (AmountPrivacy.revealed) "隐藏金额" else "显示金额",
+                        tint = Color(0xFFB7DED9),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(6.dp))
         Text(
-            text = formatYuanPlain(totals.netAssetsCents),
+            text = formatYuanPlainOrMasked(totals.netAssetsCents, masked),
             style = MaterialTheme.typography.displayLarge,
             color = Color.White
         )
@@ -337,7 +365,7 @@ private fun AccountTotalsCard(totals: AccountTotals) {
                     style = MaterialTheme.typography.labelMedium
                 )
                 Text(
-                    text = formatYuanPlain(totals.totalAssetsCents),
+                    text = formatYuanPlainOrMasked(totals.totalAssetsCents, masked),
                     color = Color.White,
                     style = MaterialTheme.typography.titleLarge
                 )
@@ -349,7 +377,7 @@ private fun AccountTotalsCard(totals: AccountTotals) {
                     style = MaterialTheme.typography.labelMedium
                 )
                 Text(
-                    text = formatYuanPlain(totals.totalLiabilitiesCents),
+                    text = formatYuanPlainOrMasked(totals.totalLiabilitiesCents, masked),
                     color = Color.White,
                     style = MaterialTheme.typography.titleLarge
                 )

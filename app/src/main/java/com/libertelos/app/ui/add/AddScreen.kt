@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import android.widget.Toast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -100,6 +104,8 @@ import java.util.Locale
 fun AddScreen(
     viewModel: LedgerViewModel,
     transactionId: Long? = null,
+    /** 从某个账户入口进入时锁定该账户（分类切换不改账户；转账作转出账户） */
+    presetAccountId: Long? = null,
     onBack: () -> Unit,
     onEditCategories: (TxnType) -> Unit = {}
 ) {
@@ -115,8 +121,8 @@ fun AddScreen(
     var amount by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var selectedCategoryId by remember { mutableStateOf<Long?>(null) }
-    var accountId by remember { mutableStateOf<Long?>(null) }
-    var fromAccountId by remember { mutableStateOf<Long?>(null) }
+    var accountId by remember { mutableStateOf(presetAccountId) }
+    var fromAccountId by remember { mutableStateOf(presetAccountId) }
     var toAccountId by remember { mutableStateOf<Long?>(null) }
     var linkedExpenseId by remember { mutableStateOf<Long?>(null) }
     var occurredAt by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -125,8 +131,8 @@ fun AddScreen(
     var saving by remember { mutableStateOf(false) }
     /** 用户手动选过分分类后，不再按时段自动覆盖 */
     var categoryManual by remember { mutableStateOf(false) }
-    /** 用户手动选过账户后，切换分类不再自动改账户 */
-    var accountManual by remember { mutableStateOf(false) }
+    /** 用户手动选过账户后，或从账户入口进入时，切换分类不再自动改账户 */
+    var accountManual by remember { mutableStateOf(presetAccountId != null) }
 
     var accountExpanded by remember { mutableStateOf(false) }
     var fromExpanded by remember { mutableStateOf(false) }
@@ -193,19 +199,29 @@ fun AddScreen(
         }
         when (type) {
             TxnType.TRANSFER -> {
-                if (fromAccountId == null) fromAccountId = accountId
-                if (toAccountId == null) {
+                fromAccountId = presetAccountId ?: fromAccountId ?: accountId
+                if (toAccountId == null || toAccountId == fromAccountId) {
                     toAccountId = accounts.firstOrNull { it.id != fromAccountId }?.id
                 }
             }
             TxnType.EXPENSE, TxnType.INCOME, TxnType.REIMBURSEMENT -> {
-                if (accountId == null) accountId = fromAccountId
+                accountId = presetAccountId ?: accountId ?: fromAccountId
             }
             TxnType.BALANCE_ADJUSTMENT -> Unit
         }
         if (!isEdit) {
-            accountId = null
-            accountManual = false
+            if (presetAccountId != null) {
+                accountManual = true
+                when (type) {
+                    TxnType.TRANSFER -> fromAccountId = presetAccountId
+                    TxnType.EXPENSE, TxnType.INCOME, TxnType.REIMBURSEMENT ->
+                        accountId = presetAccountId
+                    TxnType.BALANCE_ADJUSTMENT -> Unit
+                }
+            } else {
+                accountId = null
+                accountManual = false
+            }
         }
     }
 
@@ -258,17 +274,27 @@ fun AddScreen(
         }
     }
 
-    LaunchedEffect(accounts, accountId, type) {
+    LaunchedEffect(accounts, accountId, type, presetAccountId) {
+        if (accounts.isEmpty()) return@LaunchedEffect
         if (accountId != null && accounts.none { it.id == accountId }) {
-            // keep selected even if hidden while editing
-            if (!isEdit) accountId = null
+            // keep selected even if hidden while editing; restore preset when available
+            if (!isEdit) {
+                accountId = presetAccountId?.takeIf { id -> accounts.any { it.id == id } }
+            }
         }
         if (type == TxnType.TRANSFER) {
-            if (fromAccountId == null || (!isEdit && accounts.none { it.id == fromAccountId })) {
-                fromAccountId = accounts.firstOrNull()?.id
+            if (fromAccountId == null ||
+                (!isEdit && accounts.none { it.id == fromAccountId })
+            ) {
+                fromAccountId = presetAccountId?.takeIf { id -> accounts.any { it.id == id } }
+                    ?: accounts.firstOrNull()?.id
             }
-            if (toAccountId == null || (!isEdit && accounts.none { it.id == toAccountId })) {
-                toAccountId = accounts.drop(1).firstOrNull()?.id ?: accounts.firstOrNull()?.id
+            if (toAccountId == null ||
+                (!isEdit && accounts.none { it.id == toAccountId }) ||
+                toAccountId == fromAccountId
+            ) {
+                toAccountId = accounts.firstOrNull { it.id != fromAccountId }?.id
+                    ?: accounts.firstOrNull()?.id
             }
         }
     }
@@ -329,7 +355,10 @@ fun AddScreen(
         TxnType.BALANCE_ADJUSTMENT -> false
     }
 
-    fun persist(lat: Double?, lng: Double?, address: String = "") {
+    /** 保存后是否留在本页再记一笔（仅新建） */
+    var continueAfterSave by remember { mutableStateOf(false) }
+
+    fun persist(lat: Double?, lng: Double?, address: String = "", stay: Boolean) {
         viewModel.saveTransaction(
             existingId = transactionId,
             amountYuan = amount,
@@ -347,38 +376,54 @@ fun AddScreen(
             locationAddress = address,
             onDone = {
                 saving = false
-                onBack()
+                if (stay) {
+                    amount = ""
+                    note = ""
+                    // 锁定分类/账户，避免流水刷新后被自动建议覆盖
+                    categoryManual = true
+                    accountManual = true
+                    Toast.makeText(context, "已保存，可继续记账", Toast.LENGTH_SHORT).show()
+                } else {
+                    onBack()
+                }
             }
         )
     }
 
-    fun saveWithLocation() {
+    fun saveWithLocation(stay: Boolean) {
         if (saving || !canSave) return
         saving = true
+        continueAfterSave = stay
         if (isEdit) {
-            persist(null, null)
+            persist(null, null, stay = false)
             return
         }
         scope.launch {
             val point = runCatching { LocationHelper.currentOrLast(context) }.getOrNull()
-            persist(point?.latitude, point?.longitude, point?.address.orEmpty())
+            persist(
+                point?.latitude,
+                point?.longitude,
+                point?.address.orEmpty(),
+                stay = stay
+            )
         }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        saveWithLocation()
+        saveWithLocation(continueAfterSave)
     }
 
-    fun onSaveClick() {
+    fun onSaveClick(stay: Boolean = false) {
         if (saving || !canSave) return
         if (isEdit) {
-            saveWithLocation()
+            saveWithLocation(stay = false)
             return
         }
+        continueAfterSave = stay
         if (LocationHelper.hasPermission(context)) {
-            saveWithLocation()
+            saveWithLocation(stay)
         } else {
             permissionLauncher.launch(
                 arrayOf(
@@ -521,6 +566,8 @@ fun AddScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp)
         ) {
@@ -694,13 +741,37 @@ fun AddScreen(
                 onValueChange = { note = it },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("可选") },
+                trailingIcon = {
+                    if (note.isNotEmpty()) {
+                        IconButton(onClick = { note = "" }) {
+                            Icon(
+                                Icons.Default.Clear,
+                                contentDescription = "清空备注"
+                            )
+                        }
+                    }
+                },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp)
             )
 
             Spacer(Modifier.height(28.dp))
+            if (!isEdit) {
+                OutlinedButton(
+                    onClick = { onSaveClick(stay = true) },
+                    enabled = canSave && !saving,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = InkTeal)
+                ) {
+                    Text("再记一笔", fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(12.dp))
+            }
             Button(
-                onClick = { onSaveClick() },
+                onClick = { onSaveClick(stay = false) },
                 enabled = canSave && !saving,
                 modifier = Modifier
                     .fillMaxWidth()

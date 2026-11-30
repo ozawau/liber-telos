@@ -119,8 +119,23 @@ data class TransactionWithDetails(
     val account: Account? = null,
     val fromAccount: Account? = null,
     val toAccount: Account? = null,
-    val linkedExpense: TransactionWithDetails? = null
-)
+    /** 报销流水关联的原支出 */
+    val linkedExpense: TransactionWithDetails? = null,
+    /** 支出已被报销的累计金额（列表标识） */
+    val reimbursedCents: Long = 0,
+    /** 挂在该支出上的报销流水（详情跳转） */
+    val linkedReimbursements: List<TransactionWithDetails> = emptyList()
+) {
+    val isFullyReimbursed: Boolean
+        get() = transaction.type == TxnType.EXPENSE &&
+            reimbursedCents > 0 &&
+            reimbursedCents >= transaction.amountCents
+
+    val isPartiallyReimbursed: Boolean
+        get() = transaction.type == TxnType.EXPENSE &&
+            reimbursedCents > 0 &&
+            reimbursedCents < transaction.amountCents
+}
 
 data class ReimbursableExpense(
     val details: TransactionWithDetails,

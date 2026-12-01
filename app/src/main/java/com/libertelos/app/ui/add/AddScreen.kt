@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.SwapVert
 import android.widget.Toast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -654,7 +655,25 @@ fun AddScreen(
                         onExpandedChange = { fromExpanded = it },
                         onSelect = { fromAccountId = it }
                     )
-                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        IconButton(
+                            onClick = {
+                                val previousFrom = fromAccountId
+                                fromAccountId = toAccountId
+                                toAccountId = previousFrom
+                            },
+                            enabled = fromAccountId != null || toAccountId != null
+                        ) {
+                            Icon(
+                                Icons.Default.SwapVert,
+                                contentDescription = "交换转出与转入账户",
+                                tint = InkTeal
+                            )
+                        }
+                    }
                     Text("转入账户", style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(8.dp))
                     AccountDropdown(

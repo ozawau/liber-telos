@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # 仅安装 APK，绝不推送/覆盖设备上的账本数据库（files/ledger/）。
+# 不要用 monkey 启动应用：它会打开系统自动旋转。需要拉起时用：
+#   adb shell am start -n com.libertelos.app/.MainActivity
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
